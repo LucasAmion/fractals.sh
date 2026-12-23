@@ -374,25 +374,25 @@ expand(){
 # Function that rotates the character one turn (90 or 60 degrees) clockwise or counterclockwise
 # Since the chracters are encoded in binary, this is achieved by multiplying or dividing by 2
 rotate_char(){
-  local result
+  local -n char=$2
   case $1 in
     +) 
-      (( result = $2 * 2 ))
-      (( result = result >= 2 ** num_directions ? 1 : result ));;
+      (( char *= 2 ))
+      (( char = char >= 2 ** num_directions ? 1 : char ));;
     -)
-      (( result = $2 / 2 ))
-      (( result = result < 1 ? 2 ** (num_directions - 1) : result ));;
+      (( char /= 2 ))
+      (( char = char < 1 ? 2 ** (num_directions - 1) : char ));;
   esac
-  echo $result
 }
 
 # Function that rotates the character 180 degre i.e. half a full turn (two 90° tuns or three 60° turns)
 opposite_char(){
-  local i result=$1
+  local i
+  local -n char=$2
+  char=$1
   for ((i=0; i<num_directions/2; i++)); do
-    result=$(rotate_char '+' $result)
+    rotate_char '+' "$2"
   done
-  echo $result
 }
 
 # Function that draws the fractal based on the expanded axiom string
@@ -405,10 +405,10 @@ draw(){
   for ((i = 0; i < ${#axiom}; i++)); do
     case "${axiom:i:1}" in
       +)
-        out_char=$(rotate_char '+' $out_char)
+        rotate_char '+' out_char
         ;;
       -)
-        out_char=$(rotate_char '-' $out_char)
+        rotate_char '-' out_char
         ;;
       F|G)
         forward true
@@ -428,7 +428,7 @@ forward(){
   # Complete previous edge if necessary
   if [[ $draw_edge == true ]]; then
     print_char
-    in_char=$(opposite_char $out_char)
+    opposite_char "$out_char" in_char
   else
     if (( in_char != 0 )); then
       out_char=0 print_char
@@ -589,7 +589,7 @@ reprint_gradient(){
     px=${coords#*;}
     set_gradient_esc_code "$px" "$py"
     out+=$'\e['"${py};${px}H${esc_code}${glyph}"
-  done <<< "${full_string//\\e[/$'\n'}"
+  done <<< "${full_string//$'\e['/$'\n'}"
   printf '%s' "$out"
 }
 
@@ -620,16 +620,19 @@ print_char(){
   fi
   
   # Store the character in the full_string variable
-  full_string="${full_string}\e[${y};${x}H${char}"
+  full_string+=$'\e['"${y};${x}H${char}"
   
-  # Print the character at the specified position
-  printf "\e[%d;%dH%b%s" "$y" "$x" "$esc_code" "$char"
+  # Print the character at the specified position. If instant mode is enabled,
+  # this is skipped so the whole fractal can be printed all at once at the end
+  if [[ ! $instant ]]; then
+    printf "\e[%d;%dH%b%s" "$y" "$x" "$esc_code" "$char"
+  fi
 }
 
 # Erase the fractal one character at a time, starting from the end 
 reverse(){
   # This regular expresions matches the last character on the string, including its escape sequences (ie. \e[<y>;<x>H<glyph>)
-  local item_re='(.*)\\e\[([0-9]+);([0-9]+)H(.)$' 
+  local item_re=$'(.*)\e\\[([0-9]+);([0-9]+)H(.)$' 
 
   while [[ $full_string =~ $item_re ]]; do
     local remaining=${BASH_REMATCH[1]} # full string witout the last character 
@@ -668,12 +671,12 @@ handle_controls(){
       cycle + colors color
       # Reprint the fractal with the new color
       esc_code="${color_esc_codes[$color]}"
-      printf "$esc_code$full_string";;
+      printf '%b%s' "$esc_code" "$full_string";;
     g|G)
       if [[ $gradient ]]; then
         gradient=
         esc_code="${color_esc_codes[$color]}"
-        printf "$esc_code$full_string"
+        printf '%b%s' "$esc_code" "$full_string"
       else
         gradient=true
         reprint_gradient
@@ -1067,6 +1070,16 @@ done
 
 # Draw the fractal
 draw
+
+# If instant mode is enabled, the full string is printed all at once at the end
+if [[ $instant ]]; then
+  if [[ $gradient ]]; then
+    reprint_gradient
+  else
+    printf '%b%s' "${color_esc_codes[$color]}" "$full_string"
+  fi
+fi
+
 if [[ $reverse || $cycle ]]; then
   if [[ $reverse ]]; then
     reverse
