@@ -90,6 +90,10 @@ Options:
                          Fractals with 60° turns (eg. triangle, snowflake,
                          antisnowflake) support only light and ascii. Use
                          either when cycling through all fractals.
+  -s, --segment-length N  Set the length of each drawn segment (positive
+                         integer). Values below the minimum are clamped up.
+                         Defaults to the minimum in print mode, or auto-sized
+                         to fit the terminal otherwise.
   -f, --frame-rate N      Set the animation rate (default: 20).
                          Accepts integers from 1 to 5000. Each character
                          drawn or erased waits 1/N seconds for input;
@@ -97,6 +101,10 @@ Options:
   -i, --instant           Draw without animation delays. Keyboard controls
                          are available after the drawing finishes.
                          Cannot be combined with --cycle or --reverse.
+  -p, --print             Print the compact fractal to standard output and
+                         exit (default order: 2). Enabled automatically when
+                         standard output is piped or redirected. Cannot be
+                         combined with --cycle or --reverse.
   -C, --cycle             Draw each fractal in turn, then loop back to the
                          first. Starts with the selected fractal.
   -r, --reverse           After drawing, erase one character at a time in
@@ -192,6 +200,7 @@ Examples:
   fractals.sh --color random random
   fractals.sh --instant < definition.lsys
   cat definition.lsys | fractals.sh --order 4
+  fractals.sh --print --order 2 hilbert
 EOF
 }
 
@@ -593,10 +602,68 @@ reprint_gradient(){
   printf '%s' "$out"
 }
 
+# Prints the fractal to stdout
+print_fractal_stdout(){
+  local pos px py code glyph line out=""
+  local min_x="" max_x="" min_y="" max_y=""
+  local -A row_max_x=()
+
+  for pos in "${!screen_chars[@]}"; do
+    code=${screen_chars[$pos]}
+    (( code == 0 )) && continue
+    px=${pos%,*}
+    py=${pos#*,}
+    if [[ -z $min_x ]] || (( px < min_x )); then min_x=$px; fi
+    if [[ -z $max_x ]] || (( px > max_x )); then max_x=$px; fi
+    if [[ -z $min_y ]] || (( py < min_y )); then min_y=$py; fi
+    if [[ -z $max_y ]] || (( py > max_y )); then max_y=$py; fi
+    if [[ -z ${row_max_x[$py]+x} ]] || (( px > row_max_x[$py] )); then
+      row_max_x[$py]=$px
+    fi
+  done
+
+  [[ -z $min_x ]] && return
+
+  if [[ $gradient ]]; then
+    local mid_x=$(( (min_x + max_x) / 2 ))
+    gradient_x=( "$min_x" "$mid_x" "$max_x" "$min_x" "$mid_x" "$max_x" )
+    gradient_y=( "$min_y" "$min_y" "$min_y" "$max_y" "$max_y" "$max_y" )
+  fi
+
+  local esc_code solid_esc=""
+  if [[ ! $gradient && $color != default ]]; then
+    printf -v solid_esc '%b' "${color_esc_codes[$color]}"
+  fi
+
+  for (( py = min_y; py <= max_y; py++ )); do
+    line=""
+    if [[ -n ${row_max_x[$py]+x} ]]; then
+      for (( px = min_x; px <= row_max_x[$py]; px++ )); do
+        code=${screen_chars["$px,$py"]:-0}
+        glyph=${chars[$code]}
+        if [[ $gradient && $code -ne 0 ]]; then
+          set_gradient_esc_code "$px" "$py"
+          line+="${esc_code}${glyph}"
+        else
+          line+="$glyph"
+        fi
+      done
+      if [[ $gradient ]]; then
+        line+=$'\e[0m'
+      elif [[ -n $solid_esc ]]; then
+        line="${solid_esc}${line}"$'\e[0m'
+      fi
+    fi
+    out+="${line}"$'\n'
+  done
+
+  printf '%s' "$out"
+}
+
 # Function that prints a character with a certain color in the given position
 print_char(){
   # Handle keyboard input
-  if [[ ! $instant ]]; then
+  if [[ ! $instant && ! $print_mode ]]; then
     handle_controls
   fi
 
@@ -622,9 +689,9 @@ print_char(){
   # Store the character in the full_string variable
   full_string+=$'\e['"${y};${x}H${char}"
   
-  # Print the character at the specified position. If instant mode is enabled,
+  # Print the character at the specified position. If instant mode or print mode is enabled
   # this is skipped so the whole fractal can be printed all at once at the end
-  if [[ ! $instant ]]; then
+  if [[ ! $instant && ! $print_mode ]]; then
     printf "\e[%d;%dH%b%s" "$y" "$x" "$esc_code" "$char"
   fi
 }
@@ -733,6 +800,7 @@ restart() {
     --color "$color" \
     --line-type "$line_type" \
     --frame-rate "$frame_rate" \
+    ${requested_segment_length:+--segment-length $requested_segment_length} \
     ${gradient:+--gradient} \
     ${instant:+--instant} \
     ${cycle:+--cycle} \
@@ -783,6 +851,14 @@ while [[ $# -gt 0 ]]; do
       fi
       shift 2
       ;;
+    -s|--segment-length)
+      requested_segment_length="$2"
+      if [[ ! $requested_segment_length =~ ^[1-9][0-9]*$ ]]; then
+        echo "Invalid segment length: $requested_segment_length. Segment length must be a positive integer."
+        exit 1
+      fi
+      shift 2
+      ;;
     -f|--frame-rate)
       frame_rate="$2"
       shift 2
@@ -793,6 +869,10 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       instant=true
+      shift 1
+      ;;
+    -p|--print)
+      print_mode=true
       shift 1
       ;;
     -C|--cycle)
@@ -830,6 +910,17 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# If stdout is not a terminal (piped or redirected), enable print mode
+if [[ ! -t 1 ]]; then
+  print_mode=true
+fi
+
+if [[ $print_mode && ( $cycle || $reverse ) ]]; then
+  echo "Invalid flag combination: --print doesn't work with --cycle or --reverse" >&2
+  exit 1
+fi
+
+# Check if stdin is a pipe or file
 if [[ -p /dev/stdin || -f /dev/stdin ]]; then
   if [[ -n ${fractal_name+x} ]]; then
     printf '%s\n' 'Provide either a definition on stdin or a positional fractal name, not both.' >&2
@@ -840,7 +931,10 @@ if [[ -p /dev/stdin || -f /dev/stdin ]]; then
     printf '%s\n' 'Invalid stdin definition: NUL bytes are not supported.' >&2
     exit 1
   fi
-  exec </dev/tty
+  # If not in print mode, reattach stdin to keyboard input
+  if [[ ! $print_mode ]]; then
+    exec </dev/tty
+  fi
   export custom_definition
   fractal_name=custom
 fi
@@ -852,7 +946,11 @@ fi
 # Set default values
 color=${color:-default}
 line_type=${line_type:-light}
-order=${order:-8} # If order is not defined the max value will be used
+if [[ $print_mode ]]; then
+  order=${order:-2} # In print mode, we use a lower default since order is not capped by terminal dimensions
+else
+  order=${order:-8} # If order is not defined the max value will be used
+fi
 (( order = order > 8 ? 8 : order )) # Order can't be higher than 8
 frame_rate=${frame_rate:-20}
 if [[ ! $frame_rate =~ ^[1-9][0-9]*$ ]]; then
@@ -877,13 +975,13 @@ case $fractal_name in
     initial_y="0.0"
     scale=(1 3 7 15 31 63 127 255 511);;
   levy)
-    axiom="F"
+    axiom="+F-FF-F+"
     F="+F-FF-F+"
     initial_angle=0
-    initial_y=(0 0 0 1 3 7 15 31 63)
-    initial_x=(0 0 1 3 7 15 31 63 127)
-    scale_x=(1 2 6 14 30 62 126 254 510)
-    scale_y=(1 1 3 8 18 38 78 158 318);;
+    initial_y=(0 0 1 3 7 15 31 63 127)
+    initial_x=(0 1 3 7 15 31 63 127 255)
+    scale_x=(2 6 14 30 62 126 254 510 1022)
+    scale_y=(1 3 8 18 38 78 158 318 638);;
   carpet)
     axiom="F"
     F="F-F+F+F+f-F-F-F+F"
@@ -966,89 +1064,111 @@ if [[ -n $scale ]]; then
 fi
 
 ### SIZE CALCULATION ###
-# Calculate size of terminal
-max_width=$(($(tput cols) - 1 ))
-max_height=$(($(tput lines) - 1 ))
-
 # Get the min segment length based on the turn angle and line type. Since there are no proper corner characters for 60 degrees angles segment_length=1 looks wrong. Same goes for ASCII characters.
-(( min_segment_length = (turn_angle == 60 | line_type == ascii) ? 2 : 1 ))
+if [[ $turn_angle == 60 || $line_type == ascii ]]; then
+  min_segment_length=2
+else
+  min_segment_length=1
+fi
 
-# Calculate segment length and order based on terminal size
-count=0
-len_y=$max_height
-len_x=$max_width/2
-while (( count <= order )); do
-  if $( is_array scale_y ); then
-    (( new_len_y = $max_height / ${scale_y[$count]} ))
-  else
-    (( new_len_y = $max_height / $scale_y ** $count ))
+# If the user specified a segment length and it's greater than the minimumn use it as the new minimum
+  if (( requested_segment_length > min_segment_length )); then
+    min_segment_length=$requested_segment_length
+fi
+
+# In print mode, segment length is set as the minimum without needing size calculations
+if [[ $print_mode ]]; then
+  segment_length=$min_segment_length
+  initial_x=0
+  initial_y=0
+else
+  # Calculate size of terminal
+  max_width=$(($(tput cols) - 1 ))
+  max_height=$(($(tput lines) - 1 ))
+
+  # Calculate segment length and order based on terminal size
+  count=0
+  len_y=$max_height
+  len_x=$max_width/2
+  while (( count <= order )); do
+    # Divide height and width by the scale factor until one of them is smaller than min_segment_length, then break
+    if $( is_array scale_y ); then
+      (( new_len_y = $max_height / ${scale_y[$count]} ))
+    else
+      (( new_len_y = $max_height / $scale_y ** $count ))
+    fi
+
+    if $( is_array scale_x ); then
+      (( new_len_x = $max_width/2 / ${scale_x[$count]} ))
+    else
+      (( new_len_x = $max_width/2 / $scale_x ** $count ))
+    fi
+
+    if (( (new_len_y < min_segment_length || new_len_x < min_segment_length) && count > 0 )); then
+      break
+    fi
+
+    (( len_y = new_len_y ))
+    (( len_x = new_len_x ))
+
+    (( count ++ ))
+  done
+  (( order = count - 1 ))
+  (( segment_length = len_x < len_y ? len_x : len_y ))
+
+  # If the user specified a segment length and it's greater than the calculated segment length, use it
+  if (( requested_segment_length && segment_length > min_segment_length )); then
+    segment_length=$min_segment_length
   fi
 
-  if (( new_len_y < min_segment_length )); then
-    break
-  fi
-
+  # Calculate size of fractal based on segment length
   if $( is_array scale_x ); then
-    (( new_len_x = $max_width/2 / ${scale_x[$count]} ))
+    width=$(( ${scale_x[$order]} * $segment_length))
   else
-    (( new_len_x = $max_width/2 / $scale_x ** $count ))
+    width=$(( $scale_x ** $order * $segment_length))
   fi
 
-  if (( new_len_x < min_segment_length )); then
-    break
+  if $( is_array scale_y ); then
+    height=$(( ${scale_y[$order]} * $segment_length))
+  else
+    height=$(( $scale_y ** $order * $segment_length))
   fi
 
-  (( len_y = new_len_y ))
-  (( len_x = new_len_x ))
+  # Calculate initial position based on size of fractal. Have to use awk here because again bash does not support floating point arithmatic
+  if $( is_array initial_x ); then
+    initial_x=$(( ($max_width - $width * 2) / 2 + ${initial_x[$order]} * $segment_length * 2 + 1 ))
+  else
+    initial_x=$(( ($max_width - $width * 2) / 2 + $(awk "BEGIN { print int($initial_x * $width) }") * 2 + 1 ))
+  fi
 
-  (( count ++ ))
-done
-(( segment_length = len_x < len_y ? len_x : len_y ))
-(( order = $count - 1 ))
+  if $( is_array initial_y ); then
+    initial_y=$(( ($max_height - $height) / 2 + ${initial_y[$order]} * $segment_length + 1 ))
+  else
+    initial_y=$(( ($max_height - $height) / 2 + $(awk "BEGIN { print int($initial_y * $height) }") + 1 ))
+  fi
 
-# Calculate size of fractal based on segment length
-if $( is_array scale_x ); then
-  width=$(( ${scale_x[$order]} * $segment_length))
-else
-  width=$(( $scale_x ** $order * $segment_length))
+  # Calculate the position of the 6 color anchor points for the rainbow gradient functionality:
+  # top-left: red, top-middle: green, top-right: blue, bottom-left: yellow, bottom-middle: purple, bottom-right: cyan
+  box_left=$(( (max_width - width * 2) / 2 + 1 ))
+  box_right=$(( box_left + width * 2 ))
+  box_mid_x=$(( box_left + width ))
+  box_top=$(( (max_height - height) / 2 + 1 ))
+  box_bottom=$(( box_top + height ))
+  gradient_x=( "$box_left" "$box_mid_x" "$box_right" "$box_left" "$box_mid_x" "$box_right" )
+  gradient_y=( "$box_top" "$box_top" "$box_top" "$box_bottom" "$box_bottom" "$box_bottom" )
 fi
 
-if $( is_array scale_y ); then
-  height=$(( ${scale_y[$order]} * $segment_length))
-else
-  height=$(( $scale_y ** $order * $segment_length))
-fi
-
-# Calculate initial position based on size of fractal. Have to use awk here because again bash does not support floating point arithmatic
-if $( is_array initial_x ); then
-  initial_x=$(( ($max_width - $width * 2) / 2 + ${initial_x[$order]} * $segment_length * 2 + 1 ))
-else
-  initial_x=$(( ($max_width - $width * 2) / 2 + $(awk "BEGIN { print int($initial_x * $width) }") * 2 + 1 ))
-fi
-
-if $( is_array initial_y ); then
-  initial_y=$(( ($max_height - $height) / 2 + ${initial_y[$order]} * $segment_length + 1 ))
-else
-  initial_y=$(( ($max_height - $height) / 2 + $(awk "BEGIN { print int($initial_y * $height) }") + 1 ))
-fi
-
-# Calculate the position of the 6 color anchor points for the rainbow gradient functionality:
-# top-left: red, top-middle: green, top-right: blue, bottom-left: yellow, bottom-middle: purple, bottom-right: cyan
-box_left=$(( (max_width - width * 2) / 2 + 1 ))
-box_right=$(( box_left + width * 2 ))
-box_mid_x=$(( box_left + width ))
-box_top=$(( (max_height - height) / 2 + 1 ))
-box_bottom=$(( box_top + height ))
-gradient_x=( "$box_left" "$box_mid_x" "$box_right" "$box_left" "$box_mid_x" "$box_right" )
-gradient_y=( "$box_top" "$box_top" "$box_top" "$box_bottom" "$box_bottom" "$box_bottom" )
+# Colors for the anchor points, separated per channel
 gradient_r=( 255 0 0 255 0 255 )
 gradient_g=( 0 255 0 255 255 0 )
 gradient_b=( 0 0 255 0 255 255 )
 
 ### MAIN EXECUTION ###
-tput clear # Clear the terminal
-tput civis # Hide cursor
-stty -echo # Prevent typed characters from being printed
+if [[ ! $print_mode ]]; then
+  tput clear # Clear the terminal
+  tput civis # Hide cursor
+  stty -echo # Prevent typed characters from being printed
+fi
 
 # Skip order 0 if there is nothing to print
 number_of_Fs=0
@@ -1071,7 +1191,12 @@ done
 # Draw the fractal
 draw
 
-# If instant mode is enabled, the full string is printed all at once at the end
+# If print mode or instant mode is enabled, the full fractal is printed all at once. In the
+# case of print mode, the program exits, in instant mode it continues listening to controls.
+if [[ $print_mode ]]; then
+  print_fractal_stdout
+  exit 0
+fi
 if [[ $instant ]]; then
   if [[ $gradient ]]; then
     reprint_gradient
