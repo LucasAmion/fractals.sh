@@ -81,6 +81,8 @@ Options:
                          Values: default, red, green, yellow, blue, magenta,
                          cyan, random. default uses the terminal's normal
                          text color; random chooses a color at startup.
+  -g, --gradient          Draw with a truecolor rainbow gradient across the
+                         fractal. Overrides --color while enabled.
   -l, --line-type TYPE    Set the line style (default: light).
                          Values: light (thin), heavy (thick), rounded
                          (rounded corners), double (double lines), ascii
@@ -175,6 +177,8 @@ Keyboard controls:
   + / -          Increase / decrease the animation rate through presets:
                  5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000.
   c              Cycle through colors without restarting the drawing.
+                 Exits gradient mode if active.
+  g              Toggle gradient mode without restarting the drawing.
   p              Pause / resume animation.
   r              Restart the current fractal with the current options.
   q              Quit, clear the screen, and restore the cursor and echo.
@@ -522,6 +526,73 @@ forward(){
   fi
 }
 
+# Gets the color at a particular point for the rainbow gradient mode. It averages the
+# colors of the 6 anchor points weighted by their squared distance to the current point.
+set_gradient_esc_code(){
+  local px=$1 py=$2
+  local i dx dy d2 weight
+  local sum_r=0 sum_g=0 sum_b=0 sum_weights=0
+  local r g b max
+
+  # Iterate over the anchor points
+  for (( i = 0; i < 6; i++ )); do
+    # Calculate the squared Euclidean distance between the anchor point and the current point
+    (( dx = px - gradient_x[i] ))
+    (( dy = (py - gradient_y[i]) * 2 ))
+    (( d2 = dx * dx + dy * dy ))
+
+    # If the distance is 0 the current point is exactly at the anchor point so we just copy
+    # the color of the anchor.
+    if (( d2 == 0 )); then  
+      r=${gradient_r[i]}
+      g=${gradient_g[i]}
+      b=${gradient_b[i]}
+      sum_weights=0
+      break
+    fi
+
+    # Calculate the weight based on the distance. Bash does not support floating point
+    # arithmetic, so we multiply by a factor of 100000000 and use integer arithmetic.
+    (( weight = d2 > 100000000 ? 1 : 100000000 / d2 ))
+
+    # Add the weighted color to the sum
+    (( sum_r += weight * gradient_r[i] ))
+    (( sum_g += weight * gradient_g[i] ))
+    (( sum_b += weight * gradient_b[i] ))
+    (( sum_weights += weight ))
+  done
+
+  # If the sum of weights is greater than 0 (meaning the current point is not exactly at
+  # an anchor point), we calculate the weighted average
+  if (( sum_weights > 0 )); then
+    (( r = sum_r / sum_weights, g = sum_g / sum_weights, b = sum_b / sum_weights ))
+  fi
+
+  # Normalize the color values to the range [0, 255] to preserve brightness
+  (( max = r > g ? r : g ))
+  (( max = b > max ? b : max ))
+  if (( max > 0 )); then
+    (( r = r * 255 / max, g = g * 255 / max, b = b * 255 / max ))
+  fi
+
+  esc_code=$'\e'"[38;2;${r};${g};${b}m"
+}
+
+# Goes through the full string and updates the color of each character using set_gradient_esc_code
+reprint_gradient(){
+  local entry coords py px glyph esc_code out=""
+  while IFS= read -r entry; do
+    [[ -z $entry ]] && continue
+    coords=${entry%%H*}
+    glyph=${entry#*H}
+    py=${coords%;*}
+    px=${coords#*;}
+    set_gradient_esc_code "$px" "$py"
+    out+=$'\e['"${py};${px}H${esc_code}${glyph}"
+  done <<< "${full_string//\\e[/$'\n'}"
+  printf '%s' "$out"
+}
+
 # Function that prints a character with a certain color in the given position
 print_char(){
   # Handle keyboard input
@@ -542,7 +613,11 @@ print_char(){
   screen_chars[$position]=$char_code
 
   # Get the escape code for the current color
-  esc_code="${color_esc_codes[$color]}"
+  if [[ $gradient ]]; then
+    set_gradient_esc_code "$x" "$y"
+  else
+    esc_code="${color_esc_codes[$color]}"
+  fi
   
   # Store the character in the full_string variable
   full_string="${full_string}\e[${y};${x}H${char}"
@@ -588,11 +663,21 @@ handle_controls(){
 
   case "$key" in
     c|C) 
+      gradient=
       # Cycle to the next color in the colors array
       cycle + colors color
       # Reprint the fractal with the new color
       esc_code="${color_esc_codes[$color]}"
       printf "$esc_code$full_string";;
+    g|G)
+      if [[ $gradient ]]; then
+        gradient=
+        esc_code="${color_esc_codes[$color]}"
+        printf "$esc_code$full_string"
+      else
+        gradient=true
+        reprint_gradient
+      fi;;
     $'\e[A')
       # Increase order
       cycle + orders order
@@ -645,6 +730,7 @@ restart() {
     --color "$color" \
     --line-type "$line_type" \
     --frame-rate "$frame_rate" \
+    ${gradient:+--gradient} \
     ${instant:+--instant} \
     ${cycle:+--cycle} \
     ${reverse:+--reverse} \
@@ -653,6 +739,7 @@ restart() {
 
 # Quit the program
 quit() {
+  tput sgr0 # Reset color
   tput clear # Clear terminal
   tput cnorm # Restore cursor
   stty echo # Restore echo
@@ -680,6 +767,10 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       shift 2
+      ;;
+    -g|--gradient)
+      gradient=true
+      shift 1
       ;;
     -l|--line-type)
       line_type="$2"
@@ -937,6 +1028,19 @@ if $( is_array initial_y ); then
 else
   initial_y=$(( ($max_height - $height) / 2 + $(awk "BEGIN { print int($initial_y * $height) }") + 1 ))
 fi
+
+# Calculate the position of the 6 color anchor points for the rainbow gradient functionality:
+# top-left: red, top-middle: green, top-right: blue, bottom-left: yellow, bottom-middle: purple, bottom-right: cyan
+box_left=$(( (max_width - width * 2) / 2 + 1 ))
+box_right=$(( box_left + width * 2 ))
+box_mid_x=$(( box_left + width ))
+box_top=$(( (max_height - height) / 2 + 1 ))
+box_bottom=$(( box_top + height ))
+gradient_x=( "$box_left" "$box_mid_x" "$box_right" "$box_left" "$box_mid_x" "$box_right" )
+gradient_y=( "$box_top" "$box_top" "$box_top" "$box_bottom" "$box_bottom" "$box_bottom" )
+gradient_r=( 255 0 0 255 0 255 )
+gradient_g=( 0 255 0 255 255 0 )
+gradient_b=( 0 0 255 0 255 255 )
 
 ### MAIN EXECUTION ###
 tput clear # Clear the terminal
