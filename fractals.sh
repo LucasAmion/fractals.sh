@@ -65,8 +65,12 @@ Usage: fractals.sh [OPTIONS] [FRACTAL]
        fractals.sh [OPTIONS] < definition.lsys
        cat definition.lsys | fractals.sh [OPTIONS]
 
-Draw animated fractals in the terminal. The drawing is sized to fit the
-terminal; when it finishes, it stays on screen until you restart or quit.
+Terminal screensaver that draws animated fractals. To cycle through all of
+them, run: fractals.sh --cycle --reverse --gradient
+
+The drawing is sized to fit the terminal; when it finishes, it stays on
+screen until you restart or quit.
+
 Provide either a built-in FRACTAL name or one custom definition on standard
 input, not both. FRACTAL defaults to hilbert. Use random to choose a
 fractal at startup.
@@ -121,6 +125,8 @@ Fractals:
                  Named after Paul Levy, who studied its self-similarity in
                  1938, following work by Ernesto Cesaro (1906) and Georg
                  Faber (1910). Repeated bends form a curling, C-like shape.
+                 Here we use a modified version that skips every other step,
+                 since the steps in between need 45° turns.
 
   carpet         Sierpinski carpet.
                  Described by Waclaw Sierpinski in 1916. Divide a square
@@ -150,28 +156,42 @@ Fractals:
 
   random         Choose one of the seven fractals at startup.
 
-Custom definition format:
-  Definitions use case-sensitive key=value lines. Provide one definition.
-  Blank lines and # or ; comments, including trailing comments, are allowed.
-  Values may have matching enclosing single or double quotes; quotes are
-  literal delimiters and shell expressions are never evaluated.
+Custom definitions:
+  A definition describes an L-system: a starting text (the axiom) and rules
+  that replace its symbols. The rules are applied once per order, plus one
+  extra time if the axiom has no F or G. The result is then read from left
+  to right as drawing instructions, starting out facing right.
 
-  axiom and either scale or both scale_x and scale_y are required.
-  turn_angle defaults to 90; angle is its alias. Angles are always degrees,
-  unlike Fractint. initial_angle defaults to 0, is normalized, and must be a
-  multiple of the turn angle. initial_x and initial_y default to 0.0.
-  Scalar initial positions are fractions of the fractal size. Nine-entry
-  integer arrays are absolute step offsets for orders 0 through 8.
-  Scalar scales are positive integer growth factors raised to the order;
-  nine-entry positive integer arrays give the extent for each order 0 through
-  8. scale overrides scale_x and scale_y when supplied.
+  Symbols:
+    F, G         Draw one segment forward.
+    f, g         Move one segment forward without drawing.
+    +            Turn clockwise by turn_angle.
+    -            Turn counterclockwise by turn_angle.
+    A to E       Draw nothing; they only exist to be replaced.
 
-  The alphabet is A-G, f, g, + and -. F and G draw; f and g move without
-  drawing; A-E are non-drawing rewrite symbols. Missing A-E rules erase the
-  symbol, while missing F, G, f, or g rules preserve it. Branch syntax is not
-  supported.
+  Fields, written as key=value, one per line (case-sensitive):
+    axiom                 Starting text. Required.
+    A to G, f, g          Rule for that symbol. Without a rule, A to E are
+                          removed and the others stay as they are.
+    turn_angle            60 or 90 degrees (default: 90). For 120° turns,
+                          use 60 and write ++ or --. Alias: angle.
+    initial_angle         Starting direction, in degrees clockwise from
+                          facing right. Must be a multiple of turn_angle
+                          (default: 0).
+    initial_x, initial_y  Starting point, measured from the top left corner
+                          (default: 0.0). A single number is a fraction of
+                          the drawing's size; an array is a distance in
+                          segments for each order.
+    scale                 Size of the drawing. A single whole number is how
+                          much it grows with each order; an array is the
+                          size in segments for each order. Required, unless
+                          scale_x and scale_y set the width and height.
 
-  Equivalent Hilbert definition:
+  Arrays are nine whole numbers in parentheses, separated by spaces, for
+  orders 0 to 8. Comments start with # or ;. Values may be quoted. The
+  branching symbols [ and ] are not supported.
+
+  Example (Hilbert curve):
     axiom=A
     A=+BF-AFA-FB+
     B=-AF+BFB+FA-
@@ -180,6 +200,8 @@ Custom definition format:
     initial_x=0.0
     initial_y=0.0
     scale=(1 3 7 15 31 63 127 255 511)
+
+  For a longer explanation, see CUSTOM DEFINITIONS in the man page.
 
 Keyboard controls:
   Left / Right   Switch to the previous / next fractal, resetting its order
@@ -201,11 +223,14 @@ Examples:
   fractals.sh
   fractals.sh --order 3 --color cyan hilbert
   fractals.sh --instant --line-type ascii triangle
+  fractals.sh --cycle --reverse --gradient
   fractals.sh --cycle --reverse --frame-rate 100
   fractals.sh --color random random
   fractals.sh --instant < definition.lsys
   cat definition.lsys | fractals.sh --order 4
   fractals.sh --print --order 2 hilbert
+
+Requires bash 4.3 or later, awk, tput and stty.
 EOF
 }
 

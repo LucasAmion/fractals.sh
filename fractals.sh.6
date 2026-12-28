@@ -1,7 +1,7 @@
 .\" Manual page for fractals.sh. Keep it in step with show_help in fractals.sh.
 .TH fractals.sh 6 "2026-12-28" "fractals.sh" "Games Manual"
 .SH NAME
-fractals.sh \- draw animated fractals in the terminal
+fractals.sh \- terminal screensaver that draws animated fractals
 .SH SYNOPSIS
 .B fractals.sh
 .RI [ OPTIONS ]
@@ -19,7 +19,15 @@ fractals.sh \- draw animated fractals in the terminal
 .RI [ OPTIONS ]
 .SH DESCRIPTION
 .B fractals.sh
-draws animated fractals in the terminal.
+is a terminal screensaver that draws animated fractals.
+To cycle through all of them, run:
+.PP
+.RS
+.nf
+fractals.sh \-\-cycle \-\-reverse \-\-gradient
+.fi
+.RE
+.PP
 The drawing is sized to fit the terminal; when it finishes, it stays on screen
 until you restart or quit.
 .PP
@@ -136,6 +144,8 @@ Levy C curve.
 Named after Paul Levy, who studied its self\-similarity in 1938, following work
 by Ernesto Cesaro (1906) and Georg Faber (1910).
 Repeated bends form a curling, C\-like shape.
+Here we use a modified version that skips every other step,
+since the steps in between need 45\(de turns.
 .TP
 .B carpet
 Sierpinski carpet.
@@ -201,71 +211,150 @@ Restart the current fractal with the current options.
 .B q
 Quit, clear the screen, and restore the cursor and echo.
 .SH CUSTOM DEFINITIONS
-Definitions use case\-sensitive
-.IR key = value
-lines.
-Provide one definition.
-Blank lines and # or ; comments, including trailing comments, are allowed.
-Values may have matching enclosing single or double quotes; quotes are literal
-delimiters and shell expressions are never evaluated.
+You can draw your own fractals by describing them as L\-systems in a text file
+and passing it on standard input.
+.SS How L\-systems work
+An L\-system, or Lindenmayer system, describes a shape as text.
+It has an axiom, which is the text to start with, and rules, which say what to
+replace each symbol with.
+In each round, every symbol that has a rule is replaced at the same time.
+The resulting text is then read from left to right as drawing instructions,
+starting out facing right.
 .PP
-.B axiom
-and either
-.B scale
-or both
-.B scale_x
-and
-.B scale_y
-are required.
-.B turn_angle
-is 60 or 90 and defaults to 90;
-.B angle
-is its alias.
-Angles are always degrees, unlike Fractint.
-.B initial_angle
-defaults to 0, is normalized, and must be a multiple of the turn angle.
-.B initial_x
-and
-.B initial_y
-default to 0.0.
+The order is the number of rounds.
+If the axiom has no F or G, one extra round is applied first, so that order 0
+has something to draw.
 .PP
-Scalar initial positions are fractions of the fractal size.
-Nine\-entry integer arrays are absolute step offsets for orders 0 through 8.
-Scalar scales are positive integer growth factors raised to the order;
-nine\-entry positive integer arrays give the extent for each order 0 through 8.
-.B scale
-overrides
-.B scale_x
-and
-.B scale_y
-when supplied.
-.PP
-The alphabet is A\-G, f, g, + and \-.
-F and G draw; f and g move without drawing; A\-E are non\-drawing rewrite
-symbols.
-Missing A\-E rules erase the symbol, while missing F, G, f or g rules preserve
-it.
-Branch syntax is not supported.
-.PP
-This definition is equivalent to the built\-in Hilbert curve:
+For example, the Hilbert curve uses the axiom A and these rules:
 .PP
 .RS
 .nf
-axiom=A
 A=+BF\-AFA\-FB+
 B=\-AF+BFB+FA\-
+.fi
+.RE
+.PP
+After one round, A becomes +BF\-AFA\-FB+.
+A and B draw nothing, so what gets drawn is +F\-F\-F+: turn to face down and
+draw, turn to face right and draw, turn to face up and draw.
+The next rounds replace each A and B again, adding detail.
+.SS Symbols
+.TP
+.BR F ", " G
+Draw one segment forward.
+.TP
+.BR f ", " g
+Move one segment forward without drawing.
+.TP
+.B +
+Turn clockwise by
+.BR turn_angle .
+.TP
+.B \-
+Turn counterclockwise by
+.BR turn_angle .
+.TP
+.BR A " to " E
+Draw nothing; they only exist to be replaced.
+.PP
+The branching symbols [ and ], used in other programs to draw plants, are not
+supported.
+.SS Fields
+.TP
+.B axiom
+Starting text.
+Required.
+.TP
+.BR A " to " G ", " f ", " g
+Rule for that symbol.
+Without a rule, A to E are removed and the others stay as they are.
+.TP
+.BR turn_angle ", " angle
+Degrees to turn for each + or \-: 60 or 90 (default: 90).
+For 120\(de turns, use 60 and write ++ or \-\-.
+.TP
+.B initial_angle
+Starting direction, in degrees clockwise from facing right (default: 0).
+Must be a multiple of
+.BR turn_angle .
+.TP
+.BR initial_x ", " initial_y
+Starting point, measured from the top left corner (default: 0.0).
+A single number is a fraction of the drawing's size, so an
+.B initial_y
+of 1.0 is the bottom edge.
+An array is the distance in segments for each order.
+.TP
+.B scale
+Size of the drawing.
+A single whole number is how much the drawing grows with each order: 2 means
+1, 2, 4, 8 and so on.
+An array is the exact size in segments for each order.
+Required, unless
+.B scale_x
+and
+.B scale_y
+are both set.
+.TP
+.BR scale_x ", " scale_y
+Width and height of the drawing, when they are different.
+They are written like
+.BR scale ,
+which overrides them if it is also set.
+.PP
+With 60\(de turns, the width is measured in horizontal segments and the height in
+rows of slanted segments.
+.SS Format
+Write one
+.IR key = value
+field per line, and only one definition per file.
+Names are case\-sensitive.
+.PP
+Arrays are nine whole numbers in parentheses, separated by spaces: one for each
+order from 0 to 8.
+.PP
+Blank lines are ignored.
+Comments start with # or ; and can follow a value on the same line.
+Values may be enclosed in single or double quotes.
+They are never evaluated as shell code.
+.SS Example
+This is the Peano curve:
+.PP
+.RS
+.nf
+# Peano curve, described by Giuseppe Peano in 1890
+axiom=A
+A=AFBFA+F+BFAFB\-F\-AFBFA
+B=BFAFB\-F\-AFBFA+F+BFAFB
 turn_angle=90
 initial_angle=0
 initial_x=0.0
 initial_y=0.0
-scale=(1 3 7 15 31 63 127 255 511)
+scale=(2 8 26 80 242 728 2186 6560 19682)
 .fi
 .RE
+.PP
+Save it as
+.I peano.lsys
+and draw it with:
+.PP
+.RS
+.nf
+fractals.sh < peano.lsys
+.fi
+.RE
+.PP
+If part of a drawing is cut off or it is not centered, check
+.BR scale ,
+.B initial_x
+and
+.BR initial_y .
 .SH EXAMPLES
 .nf
 fractals.sh
 fractals.sh \-\-order 3 \-\-color cyan hilbert
 fractals.sh \-\-instant \-\-line\-type ascii triangle
+fractals.sh \-\-cycle \-\-reverse \-\-gradient
 fractals.sh \-\-cycle \-\-reverse \-\-frame\-rate 100
 fractals.sh \-\-color random random
 fractals.sh \-\-instant < definition.lsys
