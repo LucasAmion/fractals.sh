@@ -305,7 +305,7 @@ parse_custom_definition() {
 
 # Function that checks if a variable is an array
 is_array() {
-  declare -p "$1" 2>/dev/null | grep -q 'declare \-a'
+  [[ $(declare -p "$1" 2>/dev/null) == "declare -a"* ]]
 }
 
 # Function that extracts a random element from an array
