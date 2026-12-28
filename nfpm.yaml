@@ -1,0 +1,64 @@
+# nfpm configuration, used to build the Linux packages.
+# Documentation: https://nfpm.goreleaser.com/docs/configuration/
+#
+# Build one with: nfpm package --packager deb (or rpm, apk, archlinux)
+#
+# yaml-language-server: $schema=https://nfpm.goreleaser.com/schema.json
+
+name: "fractals.sh"
+arch: "all" # It's a script, so the same package works on every architecture
+platform: "linux"
+version: "0.1.0"
+section: "games"
+priority: "optional"
+maintainer: "Lucas Amion <lamion@dcc.uchile.cl>"
+description: |
+  Terminal screensaver that draws animated fractals
+  Written in bash and inspired by pipes.sh. It comes with seven fractals,
+  and you can add your own by describing them as L-systems.
+homepage: "https://github.com/LucasAmion/fractals.sh"
+license: "MIT"
+
+contents:
+  - src: ./fractals.sh
+    dst: /usr/bin/fractals.sh
+    file_info:
+      mode: 0755
+  - src: ./fractals.sh.6
+    dst: /usr/share/man/man6/fractals.sh.6
+    file_info:
+      mode: 0644
+  - src: ./LICENSE
+    dst: /usr/share/doc/fractals.sh/copyright
+    file_info:
+      mode: 0644
+  - src: ./examples/peano.lsys
+    dst: /usr/share/doc/fractals.sh/examples/peano.lsys
+    file_info:
+      mode: 0644
+
+# The script needs bash 4.3 or later, awk, tput (ncurses) and stty (coreutils).
+# Each format has its own package names and version syntax.
+overrides:
+  deb:
+    depends:
+      - bash (>= 4.3)
+      - mawk | awk
+      - ncurses-bin
+      - coreutils
+  rpm:
+    depends:
+      - bash >= 4.3
+      - gawk
+      - ncurses
+      - coreutils
+  apk:
+    depends:
+      - bash>=4.3
+      - ncurses # awk and stty come with busybox
+  archlinux:
+    depends:
+      - bash>=4.3
+      - gawk
+      - ncurses
+      - coreutils
