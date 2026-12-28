@@ -1,0 +1,283 @@
+.\" Manual page for fractals.sh. Keep it in step with show_help in fractals.sh.
+.TH fractals.sh 6 "2026-12-28" "fractals.sh" "Games Manual"
+.SH NAME
+fractals.sh \- draw animated fractals in the terminal
+.SH SYNOPSIS
+.B fractals.sh
+.RI [ OPTIONS ]
+.RI [ FRACTAL ]
+.br
+.B fractals.sh
+.RI [ OPTIONS ]
+.B <
+.I definition.lsys
+.br
+.B cat
+.I definition.lsys
+|
+.B fractals.sh
+.RI [ OPTIONS ]
+.SH DESCRIPTION
+.B fractals.sh
+draws animated fractals in the terminal.
+The drawing is sized to fit the terminal; when it finishes, it stays on screen
+until you restart or quit.
+.PP
+Provide either a built\-in
+.I FRACTAL
+name or one custom definition on standard input, not both.
+.I FRACTAL
+defaults to
+.BR hilbert .
+Use
+.B random
+to choose a fractal at startup.
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Show the help and exit.
+.TP
+\fB\-o\fR, \fB\-\-order\fR \fIN\fR
+Set the requested recursion depth (0\-8).
+Higher orders add detail.
+Values above 8 are capped; the order is reduced further if needed to fit.
+Default: the highest order that fits, up to 8.
+.TP
+\fB\-c\fR, \fB\-\-color\fR \fICOLOR\fR
+Set the drawing color:
+.BR default ,
+.BR red ,
+.BR green ,
+.BR yellow ,
+.BR blue ,
+.BR magenta ,
+.B cyan
+or
+.BR random .
+.B default
+uses the terminal's normal text color;
+.B random
+chooses a color at startup.
+.TP
+\fB\-g\fR, \fB\-\-gradient\fR
+Draw with a truecolor rainbow gradient across the fractal.
+Overrides
+.B \-\-color
+while enabled.
+.TP
+\fB\-l\fR, \fB\-\-line\-type\fR \fITYPE\fR
+Set the line style:
+.B light
+(thin, the default),
+.B heavy
+(thick),
+.B rounded
+(rounded corners),
+.B double
+(double lines) or
+.B ascii
+(plain ASCII characters).
+Fractals with 60\(de turns (such as triangle, snowflake, antisnowflake and
+gosper) support only
+.B light
+and
+.BR ascii .
+Use either when cycling through all fractals.
+.TP
+\fB\-s\fR, \fB\-\-segment\-length\fR \fIN\fR
+Set the length of each drawn segment (positive integer).
+Values below the minimum are clamped up.
+Defaults to the minimum in print mode, or auto\-sized to fit the terminal
+otherwise.
+.TP
+\fB\-f\fR, \fB\-\-frame\-rate\fR \fIN\fR
+Set the animation rate (default: 20).
+Accepts integers from 1 to 5000.
+Each character drawn or erased waits 1/N seconds for input; actual speed also
+depends on rendering overhead.
+.TP
+\fB\-i\fR, \fB\-\-instant\fR
+Draw without animation delays.
+Keyboard controls are available after the drawing finishes.
+Cannot be combined with
+.B \-\-cycle
+or
+.BR \-\-reverse .
+.TP
+\fB\-p\fR, \fB\-\-print\fR
+Print the compact fractal to standard output and exit (default order: 2).
+Enabled automatically when standard output is piped or redirected.
+Cannot be combined with
+.B \-\-cycle
+or
+.BR \-\-reverse .
+.TP
+\fB\-C\fR, \fB\-\-cycle\fR
+Draw each fractal in turn, then loop back to the first.
+Starts with the selected fractal.
+.TP
+\fB\-r\fR, \fB\-\-reverse\fR
+After drawing, erase one character at a time in reverse drawing order, then draw
+again.
+With
+.BR \-\-cycle ,
+erase before moving to the next fractal.
+.SH FRACTALS
+.TP
+.B hilbert
+Hilbert curve (default).
+Described by David Hilbert in 1891, following Giuseppe Peano's 1890
+space\-filling curve.
+Its repeated right\-angle turns approach a curve that fills a square in the
+limit.
+.TP
+.B levy
+Levy C curve.
+Named after Paul Levy, who studied its self\-similarity in 1938, following work
+by Ernesto Cesaro (1906) and Georg Faber (1910).
+Repeated bends form a curling, C\-like shape.
+.TP
+.B carpet
+Sierpinski carpet.
+Described by Waclaw Sierpinski in 1916.
+Divide a square into nine smaller squares, remove the center, and repeat on the
+remaining eight to create a lace\-like pattern.
+.TP
+.B triangle
+Sierpinski triangle (also called the Sierpinski gasket).
+Described by Waclaw Sierpinski in 1915, though similar patterns appeared in art
+centuries earlier.
+Repeatedly removing central triangles leaves three smaller copies.
+.TP
+.B snowflake
+Koch snowflake.
+Based on Helge von Koch's 1904 curve, an early example of a continuous curve
+with no tangent anywhere.
+Adding triangular bumps gives infinite perimeter but finite area in the limit.
+.TP
+.B antisnowflake
+Koch antisnowflake.
+An inward\-facing variant of Koch's 1904 construction: triangular notches point
+into the original triangle instead of outward, producing a snowflake's
+counterpart.
+.TP
+.B gosper
+Gosper curve (also called the flowsnake).
+Discovered by Bill Gosper and popularized by Martin Gardner in 1976.
+Each segment is replaced by seven smaller ones, filling a region with a fractal
+boundary.
+.TP
+.B random
+Choose one of the seven fractals at startup.
+.SH KEYBOARD CONTROLS
+Letter controls also accept uppercase.
+.TP
+.BR Left ", " Right
+Switch to the previous or next fractal, resetting its order to the highest that
+fits the terminal (up to 8).
+A custom definition on standard input is added to the end of the fractal list
+for the session.
+.TP
+.BR Up ", " Down
+Increase or decrease the order and redraw (subject to fit).
+.TP
+.BR + ", " \-
+Increase or decrease the animation rate through presets: 5, 10, 20, 50, 100,
+200, 500, 1000, 2000 and 5000.
+.TP
+.B c
+Cycle through colors without restarting the drawing.
+Exits gradient mode if active.
+.TP
+.B g
+Toggle gradient mode without restarting the drawing.
+.TP
+.B p
+Pause or resume the animation.
+.TP
+.B r
+Restart the current fractal with the current options.
+.TP
+.B q
+Quit, clear the screen, and restore the cursor and echo.
+.SH CUSTOM DEFINITIONS
+Definitions use case\-sensitive
+.IR key = value
+lines.
+Provide one definition.
+Blank lines and # or ; comments, including trailing comments, are allowed.
+Values may have matching enclosing single or double quotes; quotes are literal
+delimiters and shell expressions are never evaluated.
+.PP
+.B axiom
+and either
+.B scale
+or both
+.B scale_x
+and
+.B scale_y
+are required.
+.B turn_angle
+is 60 or 90 and defaults to 90;
+.B angle
+is its alias.
+Angles are always degrees, unlike Fractint.
+.B initial_angle
+defaults to 0, is normalized, and must be a multiple of the turn angle.
+.B initial_x
+and
+.B initial_y
+default to 0.0.
+.PP
+Scalar initial positions are fractions of the fractal size.
+Nine\-entry integer arrays are absolute step offsets for orders 0 through 8.
+Scalar scales are positive integer growth factors raised to the order;
+nine\-entry positive integer arrays give the extent for each order 0 through 8.
+.B scale
+overrides
+.B scale_x
+and
+.B scale_y
+when supplied.
+.PP
+The alphabet is A\-G, f, g, + and \-.
+F and G draw; f and g move without drawing; A\-E are non\-drawing rewrite
+symbols.
+Missing A\-E rules erase the symbol, while missing F, G, f or g rules preserve
+it.
+Branch syntax is not supported.
+.PP
+This definition is equivalent to the built\-in Hilbert curve:
+.PP
+.RS
+.nf
+axiom=A
+A=+BF\-AFA\-FB+
+B=\-AF+BFB+FA\-
+turn_angle=90
+initial_angle=0
+initial_x=0.0
+initial_y=0.0
+scale=(1 3 7 15 31 63 127 255 511)
+.fi
+.RE
+.SH EXAMPLES
+.nf
+fractals.sh
+fractals.sh \-\-order 3 \-\-color cyan hilbert
+fractals.sh \-\-instant \-\-line\-type ascii triangle
+fractals.sh \-\-cycle \-\-reverse \-\-frame\-rate 100
+fractals.sh \-\-color random random
+fractals.sh \-\-instant < definition.lsys
+cat definition.lsys | fractals.sh \-\-order 4
+fractals.sh \-\-print \-\-order 2 hilbert
+.fi
+.SH EXIT STATUS
+0 on success, and 1 if an option, fractal name or definition is rejected.
+.SH REQUIREMENTS
+bash 4.3 or later, awk, tput and stty.
+.SH AUTHOR
+Lucas Amion.
+Project page: https://github.com/LucasAmion/fractals.sh
+.SH SEE ALSO
+.BR bash (1)
