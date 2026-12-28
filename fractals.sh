@@ -420,7 +420,7 @@ rotate_char(){
       (( char = char >= 2 ** num_directions ? 1 : char ));;
     -)
       (( char /= 2 ))
-      (( char = char < 1 ? 2 ** (num_directions - 1) : char ));;
+      (( char = char < 1 ? 2 ** ($num_directions - 1) : char ));;
   esac
 }
 
