@@ -1171,15 +1171,8 @@ if [[ ! $print_mode ]]; then
   stty -echo # Prevent typed characters from being printed
 fi
 
-# Skip order 0 if there is nothing to print
-number_of_Fs=0
-for (( i=0; i < ${#axiom}; i++ )); do
-  if [ ${axiom:i:1} = "F" ]; then
-    (( number_of_Fs ++ ))
-    break
-  fi
-done
-if [ $number_of_Fs = 0 ]; then
+# Skip order 0 if there is nothing to print, i.e. the axiom has no drawing symbols (F or G)
+if [[ $axiom != *[FG]* ]]; then
   expand
 fi
 
