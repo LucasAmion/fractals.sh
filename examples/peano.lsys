@@ -1,0 +1,9 @@
+# Peano curve, described by Giuseppe Peano in 1890
+axiom=A
+A=AFBFA+F+BFAFB-F-AFBFA
+B=BFAFB-F-AFBFA+F+BFAFB
+turn_angle=90
+initial_angle=0
+initial_x=0.0
+initial_y=0.0
+scale=(2 8 26 80 242 728 2186 6560 19682)
