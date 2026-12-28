@@ -36,7 +36,7 @@ chars_60_ascii=(
 )
 
 # Available values for each option
-fractals=(hilbert levy carpet triangle snowflake antisnowflake)
+fractals=(hilbert levy carpet triangle snowflake antisnowflake gosper)
 line_types=(heavy light rounded double ascii)
 frame_rates=(5 10 20 50 100 200 500 1000 2000 5000)
 orders=(0 1 2 3 4 5 6 7 8)
@@ -88,8 +88,8 @@ Options:
                          (rounded corners), double (double lines), ascii
                          (plain ASCII characters).
                          Fractals with 60° turns (eg. triangle, snowflake,
-                         antisnowflake) support only light and ascii. Use
-                         either when cycling through all fractals.
+                         antisnowflake, gosper) support only light and ascii.
+                         Use either when cycling through all fractals.
   -s, --segment-length N  Set the length of each drawn segment (positive
                          integer). Values below the minimum are clamped up.
                          Defaults to the minimum in print mode, or auto-sized
@@ -143,7 +143,12 @@ Fractals:
                  triangular notches point into the original triangle
                  instead of outward, producing a snowflake's counterpart.
 
-  random         Choose one of the six fractals at startup.
+  gosper         Gosper curve (also called the flowsnake).
+                 Discovered by Bill Gosper and popularized by Martin Gardner
+                 in 1976. Each segment is replaced by seven smaller ones,
+                 filling a region with a fractal boundary.
+
+  random         Choose one of the seven fractals at startup.
 
 Custom definition format:
   Definitions use case-sensitive key=value lines. Provide one definition.
@@ -999,6 +1004,16 @@ case $fractal_name in
     initial_x="0.0"
     initial_y="1.0"
     scale=3;;
+  gosper)
+    axiom="F"
+    F="F-G--G+F++FF+G-"
+    G="+F-GG--G-F++F+G"
+    turn_angle=60
+    initial_angle=0
+    initial_x=(0 0 2 10 37 119 355 1038 2801)
+    initial_y=(0 2 8 24 62 156 367 764 1521)
+    scale_x=(1 3 8 21 58 151 387 1070 2833)
+    scale_y=(1 2 8 24 62 172 470 1190 3202);;
   custom)
     if [[ -z ${custom_definition+x} ]]; then
       echo "Unknown fractal name: $fractal_name"
