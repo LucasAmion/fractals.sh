@@ -928,6 +928,12 @@ if [[ ! -t 1 ]]; then
   print_mode=true
 fi
 
+# Quit properly on Ctrl+C. It has to be done while exiting because read, which is usually what gets
+# interrupted, restores the terminal settings it found (without echo) after the trap runs
+if [[ ! $print_mode ]]; then
+  trap 'trap quit EXIT; exit' INT TERM
+fi
+
 if [[ $print_mode && ( $cycle || $reverse ) ]]; then
   echo "Invalid flag combination: --print doesn't work with --cycle or --reverse" >&2
   exit 1

@@ -88,8 +88,6 @@ After installing, `man fractals.sh` has the full reference.
 | `r` | Restart the drawing |
 | `q` | Quit |
 
-Quit with `q` rather than `Ctrl+C`, which leaves the cursor hidden.
-
 ## Gallery
 
 You can print any of these with `fractals.sh --print` and its name.
