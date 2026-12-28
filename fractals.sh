@@ -773,6 +773,7 @@ handle_controls(){
       fi
       ;;
     r|R)
+      order=$requested_order
       restart;;
     q|Q)
       quit;;
@@ -929,6 +930,8 @@ fi
 if [[ -n ${custom_definition+x} ]]; then
   fractals+=(custom)
 fi
+
+requested_order=$order # Remember the order the user asked for, since it can be reduced below to fit the terminal
 
 # Set default values
 color=${color:-default}
@@ -1206,6 +1209,7 @@ if [[ $reverse || $cycle ]]; then
   if [[ $cycle ]]; then
     cycle + fractals fractal_name
   fi
+  order=$requested_order
   restart
 fi
 
