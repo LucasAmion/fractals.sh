@@ -809,10 +809,10 @@ handle_controls(){
 # Replaces the current process instead of returning and trying to call draw again.
 restart() {
   exec "$BASH" "$0" \
-    --order "$order" \
     --color "$color" \
     --line-type "$line_type" \
     --frame-rate "$frame_rate" \
+    ${order:+--order $order} \
     ${requested_segment_length:+--segment-length $requested_segment_length} \
     ${gradient:+--gradient} \
     ${instant:+--instant} \
@@ -840,6 +840,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -o|--order)
       order="$2"
+      if [[ ! $order =~ ^(0|[1-9][0-9]*)$ ]]; then
+        echo "Invalid order: $order. Order must be a non-negative integer." >&2
+        exit 1
+      fi
       shift 2
       ;;
     -c|--color)
@@ -972,7 +976,7 @@ if [[ $print_mode ]]; then
 else
   order=${order:-8} # If order is not defined the max value will be used
 fi
-(( order = order > 8 ? 8 : order )) # Order can't be higher than 8
+[[ $order == [0-8] ]] || order=8 # Order can't be higher than 8. Compared as text so huge numbers don't overflow
 frame_rate=${frame_rate:-20}
 if [[ ! $frame_rate =~ ^[1-9][0-9]*$ ]]; then
   echo "Invalid frame rate: $frame_rate. Frame rate must be a positive integer."
