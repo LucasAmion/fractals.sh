@@ -1,3 +1,9 @@
+fractals.sh (0.2.0) unstable; urgency=medium
+
+  * New release, with no changes to the Debian package.
+
+ -- Lucas Amion <lamion@dcc.uchile.cl>  Thu, 31 Dec 2026 14:20:07 -0300
+
 fractals.sh (0.1.0) unstable; urgency=medium
 
   * Initial Debian packaging.

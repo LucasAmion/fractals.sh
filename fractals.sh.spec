@@ -1,5 +1,5 @@
 Name:           fractals.sh
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Terminal screensaver that draws animated fractals
 
@@ -51,5 +51,8 @@ by describing them as L-systems.
 
 
 %changelog
+* Thu Dec 31 2026 Lucas Amion <lamion@dcc.uchile.cl> - 0.2.0-1
+- Require tput by its path, so the package installs on openSUSE
+
 * Wed Dec 30 2026 Lucas Amion <lamion@dcc.uchile.cl> - 0.1.0-1
 - Initial package
