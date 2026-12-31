@@ -14,17 +14,11 @@ The recording above adds `--frame-rate 500` to go faster than the default of 20.
 
 ## Requirements
 
-- bash 4.3 or later
-- `awk`, `tput` and `stty`, which macOS and most Linux systems already have
-- A terminal that supports UTF-8, and truecolor if you want to use `--gradient`
+- bash 4.3 or later.
+- `awk`, `tput` and `stty`, which macOS and most Linux systems already have.
+- A terminal that supports UTF-8, and truecolor if you want to use `--gradient`. Most modern terminals do.
 
-macOS comes with bash 3.2, which is too old. You can install a newer one with [Homebrew](https://brew.sh):
-
-```sh
-brew install bash
-```
-
-Then open a new terminal and run `bash --version`. If it still shows 3.2, put Homebrew's `bin` folder (`/opt/homebrew/bin` on Apple silicon, `/usr/local/bin` on Intel) before `/bin` in your `PATH`.
+macOS comes with bash 3.2, which is too old, so installing with Homebrew is recommended.
 
 ## Installation
 
@@ -41,6 +35,12 @@ This installs the script and its man page under `/usr/local`. You can also overr
 To uninstall, run `make uninstall` with the same `PREFIX`, and with `sudo` if you used it to install.
 
 You can also install from the `.deb`, `.rpm` or `.pkg.tar.zst` packages in the [Releases](https://github.com/LucasAmion/fractals.sh/releases) page.
+
+For macOS prefer installing with [Homebrew](https://brew.sh) so it installs a newer version of bash automatically:
+
+```sh
+brew install LucasAmion/tap/fractals.sh
+```
 
 ## Options
 
