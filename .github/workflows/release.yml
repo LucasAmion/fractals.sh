@@ -194,18 +194,23 @@ jobs:
           sudo apt install ./@DEB@
           ```
 
-          **Fedora**
-
-          ```sh
-          curl -fLO @URL@/@RPM@
-          sudo dnf install ./@RPM@
-          ```
-
           **Arch Linux**
 
           ```sh
           curl -fLO @URL@/@ARCH@
           sudo pacman -U ./@ARCH@
+          ```
+
+          **Fedora**
+
+          ```sh
+          sudo dnf install @URL@/@RPM@
+          ```
+
+          **openSUSE**
+
+          ```sh
+          sudo zypper install @URL@/@RPM@
           ```
           EOF
           sed -i \

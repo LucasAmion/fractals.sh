@@ -16,7 +16,7 @@ BuildRequires:  gawk
 
 Requires:       bash >= 4.3
 # tput
-Requires:       ncurses
+Requires:       /usr/bin/tput
 # stty
 Requires:       coreutils
 # awk
