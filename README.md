@@ -40,6 +40,8 @@ This installs the script and its man page under `/usr/local`. You can also overr
 
 To uninstall, run `make uninstall` with the same `PREFIX`, and with `sudo` if you used it to install.
 
+You can also install from the `.deb`, `.rpm` or `.pkg.tar.zst` packages in the [Releases](https://github.com/LucasAmion/fractals.sh/releases) page.
+
 ## Options
 
 ```

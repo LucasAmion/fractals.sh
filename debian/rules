@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# Games are installed in /usr/games, not /usr/bin.
+override_dh_auto_install:
+	dh_auto_install -- PREFIX=/usr 'INSTBIN=$$(INSTDIR)/games'
+
+# Build-time tests
+override_dh_auto_test:
+	bash ./fractals.sh --help </dev/null
+	bash ./fractals.sh --print --order 1 hilbert </dev/null
+	bash ./fractals.sh --print <examples/peano.lsys

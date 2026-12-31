@@ -1,0 +1,21 @@
+Source: fractals.sh
+Section: games
+Priority: optional
+Maintainer: Lucas Amion <lamion@dcc.uchile.cl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/LucasAmion/fractals.sh
+Vcs-Git: https://github.com/LucasAmion/fractals.sh.git
+Vcs-Browser: https://github.com/LucasAmion/fractals.sh
+Rules-Requires-Root: no
+
+Package: fractals.sh
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}, bash (>= 4.3)
+Description: terminal screensaver that draws animated fractals
+ fractals.sh is a screensaver for the terminal, written in bash and inspired
+ by pipes.sh. It draws fractals such as the Hilbert curve, the Sierpinski
+ triangle and the Koch snowflake, one character at a time.
+ .
+ Additional fractals can be described as L-systems in a text file.

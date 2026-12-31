@@ -1,0 +1,219 @@
+# Builds the deb, rpm and Arch packages and publishes them as a GitHub release.
+#
+# Set the version in debian/changelog, fractals.sh.spec and PKGBUILD before
+# tagging (v0.1.0). The release fails if they don't match the tag. A fix to the
+# packaging alone also gets a new version.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version from the tag
+        id: tag
+        run: |
+          if [[ ! $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v1.2.3"
+            exit 1
+          fi
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the packaging files match the tag
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          check() {
+            [[ $2 == "$VERSION" ]] || { echo "::error::$1 says '$2', the tag says '$VERSION'"; exit 1; }
+          }
+          check debian/changelog "$(sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' debian/changelog)"
+          check 'spec Version' "$(awk '/^Version:/ {print $2}' fractals.sh.spec)"
+          check PKGBUILD "$(sed -n 's/^pkgver=//p' PKGBUILD)"
+
+      - name: Download the source of this version
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          curl -fsSL -o source.tar.gz \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/archive/refs/tags/v$VERSION.tar.gz"
+
+      # The rpm and Arch packages are built from this file
+      - uses: actions/upload-artifact@v7
+        with:
+          name: source
+          path: source.tar.gz
+
+  deb:
+    needs: prepare
+    runs-on: ubuntu-latest
+    container: debian:stable
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential debhelper lintian
+
+      - name: Build
+        run: |
+          dpkg-buildpackage -us -uc
+          lintian --fail-on error ../*.changes
+          mkdir dist
+          cp ../*.deb ../*.dsc ../*.tar.xz dist/
+
+      - name: Install and run
+        run: |
+          apt-get install -y ./dist/*.deb
+          /usr/games/fractals.sh --print --order 1 hilbert </dev/null
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: dist/
+
+  rpm:
+    needs: prepare
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: source
+
+      - name: Install build tools
+        run: dnf install -y rpm-build rpmlint make gawk ncurses tar gzip
+
+      - name: Build
+        run: |
+          mkdir -p rpmbuild/SOURCES dist
+          cp source.tar.gz "rpmbuild/SOURCES/fractals.sh-$VERSION.tar.gz"
+          rpmbuild -ba --define "_topdir $PWD/rpmbuild" fractals.sh.spec
+          cp rpmbuild/RPMS/noarch/*.rpm rpmbuild/SRPMS/*.rpm dist/
+
+      - name: Lint
+        run: rpmlint fractals.sh.spec dist/*.rpm
+
+      - name: Install and run
+        run: |
+          dnf install -y ./dist/*.noarch.rpm
+          fractals.sh --print --order 1 hilbert </dev/null
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rpm
+          path: dist/
+
+  arch:
+    needs: prepare
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: source
+
+      - name: Install build tools and dependencies
+        run: pacman -Syu --noconfirm --needed base-devel pacman-contrib namcap gawk ncurses
+
+      # makepkg refuses to run as root
+      - name: Build
+        run: |
+          useradd --create-home builder
+          mkdir -p build dist
+          cp PKGBUILD build/
+          cp source.tar.gz "build/fractals.sh-$VERSION.tar.gz"
+          chown -R builder build
+          (cd build && su builder -c 'updpkgsums && makepkg')
+          cp build/*.pkg.tar.zst build/PKGBUILD dist/
+          (cd build && su builder -c 'makepkg --printsrcinfo') > dist/SRCINFO
+
+      # namcap exits successfully even when it finds errors, so look for them
+      - name: Lint
+        run: |
+          namcap build/PKGBUILD dist/*.pkg.tar.zst | tee namcap.log
+          ! grep -q ' E: ' namcap.log || exit 1
+
+      - name: Install and run
+        run: |
+          pacman -U --noconfirm dist/*.pkg.tar.zst
+          fractals.sh --print --order 1 hilbert </dev/null
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch
+          path: dist/
+
+  release:
+    needs: [deb, rpm, arch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '{deb,rpm,arch}'
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          # The @...@ placeholders are filled in below with this release's file names
+          cat > notes.md <<'EOF'
+          ## Installation
+
+          Run the commands for your system to download and install the package.
+
+          **Debian and Ubuntu**
+
+          ```sh
+          curl -fLO @URL@/@DEB@
+          sudo apt install ./@DEB@
+          ```
+
+          **Fedora**
+
+          ```sh
+          curl -fLO @URL@/@RPM@
+          sudo dnf install ./@RPM@
+          ```
+
+          **Arch Linux**
+
+          ```sh
+          curl -fLO @URL@/@ARCH@
+          sudo pacman -U ./@ARCH@
+          ```
+          EOF
+          sed -i \
+            -e "s|@URL@|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME|g" \
+            -e "s|@DEB@|$(cd dist && echo *.deb)|g" \
+            -e "s|@RPM@|$(cd dist && echo *.noarch.rpm)|g" \
+            -e "s|@ARCH@|$(cd dist && echo *.pkg.tar.zst)|g" \
+            notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --notes-file notes.md --generate-notes

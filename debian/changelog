@@ -1,0 +1,5 @@
+fractals.sh (0.1.0) unstable; urgency=medium
+
+  * Initial Debian packaging.
+
+ -- Lucas Amion <lamion@dcc.uchile.cl>  Wed, 30 Dec 2026 12:20:33 -0300

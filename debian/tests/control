@@ -1,0 +1,2 @@
+Test-Command: /usr/games/fractals.sh --help </dev/null && /usr/games/fractals.sh --print --order 1 hilbert </dev/null && /usr/games/fractals.sh --print <examples/peano.lsys
+Restrictions: superficial
