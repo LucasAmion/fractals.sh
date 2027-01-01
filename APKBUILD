@@ -1,6 +1,6 @@
 # Maintainer: Lucas Amion <lamion@dcc.uchile.cl>
 pkgname=fractals.sh
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=0
 pkgdesc="Terminal screensaver that draws animated fractals"
 url="https://github.com/LucasAmion/fractals.sh"

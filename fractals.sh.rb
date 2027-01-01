@@ -2,7 +2,7 @@ class FractalsSh < Formula
   desc "Terminal screensaver that draws animated fractals"
   homepage "https://github.com/LucasAmion/fractals.sh"
   # The release workflow fills in the checksum, then copies this to the tap
-  url "https://github.com/LucasAmion/fractals.sh/archive/refs/tags/v0.2.0.tar.gz"
+  url "https://github.com/LucasAmion/fractals.sh/archive/refs/tags/v0.3.0.tar.gz"
   sha256 "@SHA256@"
   license "MIT"
 
