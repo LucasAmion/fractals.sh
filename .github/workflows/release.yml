@@ -259,12 +259,22 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Needed to sign and store the attestations
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/download-artifact@v8
         with:
           pattern: '{deb,rpm,arch,alpine}'
           path: dist
           merge-multiple: true
+
+      # Lets users check that the packages were built by this workflow
+      - name: Attest the packages
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*
 
       - name: Publish the release
         env:
@@ -318,8 +328,18 @@ jobs:
           wget @URL@/@APKDOC@
           doas apk add --allow-untrusted ./@APKDOC@
           ```
+
+          ## Verification
+
+          The packages have [attestations](@REPOURL@/attestations) that prove they were built by this repository's release workflow. To check a downloaded file with the [GitHub CLI](https://cli.github.com):
+
+          ```sh
+          gh attestation verify FILE --repo @REPO@
+          ```
           EOF
           sed -i \
+            -e "s|@REPOURL@|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY|g" \
+            -e "s|@REPO@|$GITHUB_REPOSITORY|g" \
             -e "s|@URL@|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME|g" \
             -e "s|@DEB@|$(cd dist && echo *.deb)|g" \
             -e "s|@RPM@|$(cd dist && echo *.noarch.rpm)|g" \
